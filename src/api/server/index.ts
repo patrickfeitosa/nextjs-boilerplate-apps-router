@@ -1,0 +1,1 @@
+export { getServerUser } from './server';

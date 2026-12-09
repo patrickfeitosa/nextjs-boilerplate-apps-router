@@ -4,7 +4,7 @@ Next 16 + React 19.2 + TypeScript starter. See [`STRUCTURE.md`](STRUCTURE.md) fo
 
 ## Stack
 
-Next.js App Router, TanStack Query, Zod, axios, react-hook-form, react-i18next, Tailwind CSS 4, Vitest + Testing Library + MSW, Playwright, Storybook 10, Biome, Husky + lint-staged, commitlint + commitizen.
+Next.js App Router, TanStack Query, Zod, axios, react-hook-form, react-i18next, Tailwind CSS 4, shadcn/ui (Radix), Vitest + Testing Library + MSW, Playwright, Storybook 10, Biome, Husky + lint-staged, commitlint + commitizen.
 
 ## Getting started
 
@@ -13,7 +13,18 @@ yarn install
 yarn dev            # http://localhost:3000
 ```
 
-Set `BACKEND_URL` (e.g. `http://localhost:8080`) to proxy `/api/*` to a backend.
+Set `BACKEND_URL` to proxy `/api/*` to a backend. It replaces the `/api` prefix, so include the backend's own.
+
+### With the NestJS boilerplate (accounts)
+
+Sign-up (confirmed by an emailed link), login in two steps (password, then a 6-digit emailed code), forgot / reset password, logout and an account page work against `nestjs-boilerplate-hexagonal`'s identity API:
+
+```bash
+# in nestjs-boilerplate-hexagonal: npm run keys:dev && docker compose up -d postgres rabbitmq mailpit && npm run db:migrate && npm run dev
+BACKEND_URL=http://localhost:3001/api yarn dev   # http://localhost:3000/register
+```
+
+The emails land in Mailpit at http://localhost:8025. Sessions are httpOnly cookies the API sets; `src/proxy.ts` refreshes an expired one on navigation and the axios client refreshes and replays a call that comes back 401.
 
 ## Scripts
 
@@ -31,7 +42,8 @@ Set `BACKEND_URL` (e.g. `http://localhost:8080`) to proxy `/api/*` to a backend.
 
 ```
 src/
-├── app/          # Routing only: layout, page, providers, error, not-found
+├── app/          # Routing only: layout, page, providers, error, not-found; (account)/ auth pages
+├── proxy.ts      # Session refresh on navigation, protected pages
 ├── api/          # client/, <resource>/, schemas/<resource>/ (Zod)
 ├── components/   # <Name>/{Name.tsx, Name.types.ts, Name.spec.tsx, Name.stories.tsx, index.ts}; ui/ and domain/
 ├── hooks/        # Query/mutation wrappers

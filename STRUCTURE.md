@@ -1,6 +1,6 @@
 # Folder Structure
 
-Next.js 16 (App Router) + React 19.2 + TypeScript. TanStack Query, Zod, axios, `react-i18next`, `react-hook-form`, Tailwind CSS 4.
+Next.js 16 (App Router) + React 19.2 + TypeScript. TanStack Query, Zod, axios, `react-i18next`, `react-hook-form`, Tailwind CSS 4, shadcn/ui (Radix). Accounts against the NestJS boilerplate's identity API (sign-up, two-step login, password reset, session refresh).
 Tests: Vitest + Testing Library + MSW, Playwright (e2e), Storybook 10. Lint/format: Biome. Detailed rules: `.claude/skills/frontend-conventions.md`.
 
 ## Top level
@@ -21,7 +21,7 @@ Tests: Vitest + Testing Library + MSW, Playwright (e2e), Storybook 10. Lint/form
 ├── .github/workflows/    # ci.yml: lint, typecheck, test, build, e2e on pull_request
 ├── .claude/skills/       # Contributor/agent conventions (see below)
 ├── public/               # Static files served as-is (img/)
-├── e2e/                  # Playwright specs + support/mock-api.ts
+├── e2e/                  # Playwright specs (home, auth) + support/mock-api.ts
 ├── src/                  # Application code
 ├── .next/                # Build output (generated, git-ignored)
 └── test-results/         # Playwright artifacts (generated, git-ignored)
@@ -31,7 +31,7 @@ Tests: Vitest + Testing Library + MSW, Playwright (e2e), Storybook 10. Lint/form
 
 ```
 e2e/
-├── *.spec.ts            # One per area (home, ...)
+├── *.spec.ts            # One per area (home, auth)
 └── support/mock-api.ts  # Routes network calls to the same fixtures as src/test/msw/handlers.ts
 ```
 
@@ -39,21 +39,23 @@ Reuses the MSW fixtures so the Vitest and Playwright layers can't drift apart. P
 
 ## `src/` — Application
 
-| Path                      | Purpose                                                                                                                                                                         |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `app/`                    | Routing only: `layout.tsx`, `page.tsx`, `providers.tsx`, `error.tsx`, `not-found.tsx`, and one folder per route                                                                 |
-| `api/client/`             | Shared axios instance (`baseURL: /api`) and `ApiError` normalization                                                                                                            |
-| `api/<resource>/`         | Fetch/mutation functions for one resource (e.g. `api/health/health.ts` → `getHealth`)                                                                                           |
-| `api/schemas/<resource>/` | Zod schemas (`<resource>.schema.ts`) and inferred types (`<resource>.types.ts`)                                                                                                 |
-| `components/<Name>/`      | Presentation components, one folder per module. Split into `components/ui/` (generic) and `components/domain/` (app-aware) when the first shared component of that kind appears |
-| `hooks/<useThing>/`       | TanStack Query wrappers and UI hooks (e.g. `useHealth`)                                                                                                                         |
-| `i18n/`                   | i18next init (`index.ts`) and `locales/<lang>/<namespace>.json` (`common.json` + one namespace per component/route)                                                             |
-| `lib/`                    | Pure, framework-free helpers (`query-client.ts`) with co-located specs. Alias: `@Libs`                                                                                          |
-| `styles/global/index.css` | `@import "tailwindcss"` + `@theme` design tokens                                                                                                                                |
-| `types/`                  | Shared TS types not owned by one module                                                                                                                                         |
-| `test/`                   | `setup.ts` (jest-dom, MSW lifecycle, i18n), `render.tsx` (`renderWithProviders`), `msw/handlers.ts` + `server.ts`                                                               |
+| Path                       | Purpose                                                                                                                                                                                                                                                                                      |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `proxy.ts`                 | Next 16 proxy: refreshes an expired session on navigation and sends visitors of protected pages to `/login?next=` (`decideNavigation` in `lib/session`)                                                                                                                                      |
+| `app/`                     | Routing only: `layout.tsx` (reads the session server-side), `page.tsx`, `providers.tsx`, `error.tsx`, `not-found.tsx`; `(account)/` groups `/register` (+ `/check-email`), `/verify-email`, `/login` (+ `/code`), `/forgot-password`, `/reset-password`, `/account`                          |
+| `api/client/`              | Shared axios instance (`baseURL: /api`), `ApiError` (`status`, `code`, `details`), and the session refresher: a 401 refreshes once (single-flight, Web Lock across tabs) and replays                                                                                                         |
+| `api/auth/`, `api/server/` | The identity calls; `getServerUser()` for Server Components (calls `BACKEND_URL` with the incoming cookies)                                                                                                                                                                                  |
+| `api/<resource>/`          | Fetch/mutation functions for one resource (e.g. `api/health/health.ts` → `getHealth`)                                                                                                                                                                                                        |
+| `api/schemas/<resource>/`  | Zod schemas (`<resource>.schema.ts`) and inferred types (`<resource>.types.ts`)                                                                                                                                                                                                              |
+| `components/<Name>/`       | Presentation components, one folder per module: `components/ui/` (shadcn/ui primitives: Button, Card, Input, InputOTP, DropdownMenu, AlertDialog, Sonner, ...), `components/domain/` (app-aware: `AuthProvider`, `UserMenu`, the auth forms, `AccountPanel`), and top-level ones like `Main` |
+| `hooks/<useThing>/`        | TanStack Query wrappers and UI hooks (`useHealth`, `useAuth` (session context, `can(permission)`), `useLogin`, `useRegister`, `useLogout`, `usePasswordReset`, `useHydrated`, ...)                                                                                                           |
+| `i18n/`                    | i18next init (`index.ts`) and `locales/<lang>/<namespace>.json` (`common.json` + one namespace per component/route)                                                                                                                                                                          |
+| `lib/`                     | Pure, framework-free helpers with co-located specs: `query-client.ts`, `session/` (token expiry, navigation decision, safe `next`), `api-error/` (error code → i18n key), `search-params/`, `utils/` (`cn` for shadcn). Alias: `@Libs`                                                       |
+| `styles/global/index.css`  | `@import "tailwindcss"` + `@theme` design tokens                                                                                                                                                                                                                                             |
+| `types/`                   | Shared TS types not owned by one module                                                                                                                                                                                                                                                      |
+| `test/`                    | `setup.ts` (jest-dom, MSW lifecycle, i18n), `render.tsx` (`renderWithProviders`), `msw/handlers.ts` + `server.ts`                                                                                                                                                                            |
 
-Folders that don't exist yet (`components/ui`, `components/domain`, `utils`, `store`, ...) are created the first time something needs them. Each alias is added together with its folder (see the conventions skill).
+Folders that don't exist yet (`utils`, `store`, ...) are created the first time something needs them. Each alias is added together with its folder (see the conventions skill).
 
 ## Layer responsibilities
 
