@@ -55,9 +55,11 @@
   "linter": {
     "enabled": true,
     "rules": {
-      "performance": { "noReExportAll": "error" },
+      "correctness": { "noUnusedImports": "error", "noUnusedVariables": "error" },
+      "performance": { "noDelete": "warn", "noReExportAll": "error" },
       "preset": "recommended",
       "style": {
+        "noParameterAssign": "warn",
         "noRestrictedImports": {
           "level": "error",
           "options": {
@@ -68,9 +70,17 @@
               }
             ]
           }
-        }
+        },
+        "useConst": "error",
+        "useReadonlyClassProperties": "warn"
       }
     }
   },
+  "overrides": [
+    {
+      "includes": ["src/**", "!src/**/*.spec.{ts,tsx}", "!src/**/*.stories.tsx", "!src/test/**"],
+      "plugins": ["./biome-plugins/no-let.grit", "./biome-plugins/no-mutating-array-methods.grit"]
+    }
+  ],
   "vcs": { "clientKind": "git", "enabled": true, "useIgnoreFile": true }
 }

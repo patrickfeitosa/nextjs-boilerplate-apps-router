@@ -1,0 +1,8 @@
+language js
+
+// Functional-style rule: bindings never change. Use `const` and derive a new value instead of
+// reassigning. Allowed exceptions (the imperative shell) carry a biome-ignore with a reason.
+JsVariableDeclaration() as $declaration where {
+  $declaration <: r"(?s)let\b.*",
+  register_diagnostic(span=$declaration, message="Use `const`: bindings are immutable in src/. Derive a new value instead of reassigning (see CLAUDE.md, functional style).", severity="warn")
+}
