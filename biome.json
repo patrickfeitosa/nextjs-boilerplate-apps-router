@@ -56,10 +56,10 @@
     "enabled": true,
     "rules": {
       "correctness": { "noUnusedImports": "error", "noUnusedVariables": "error" },
-      "performance": { "noDelete": "warn", "noReExportAll": "error" },
+      "performance": { "noDelete": "error", "noReExportAll": "error" },
       "preset": "recommended",
       "style": {
-        "noParameterAssign": "warn",
+        "noParameterAssign": "error",
         "noRestrictedImports": {
           "level": "error",
           "options": {
@@ -72,7 +72,7 @@
           }
         },
         "useConst": "error",
-        "useReadonlyClassProperties": "warn"
+        "useReadonlyClassProperties": "error"
       }
     }
   },

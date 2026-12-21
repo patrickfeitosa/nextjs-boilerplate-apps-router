@@ -16,5 +16,5 @@ language js
     `copyWithin`
   },
   not $receiver <: r"(?i).*(?:router|history|navigation|navigator)",
-  register_diagnostic(span=$method, message="Don't mutate in place: build a new array (spread, toSorted, toSpliced, toReversed, with, map/filter/reduce).", severity="warn")
+  register_diagnostic(span=$method, message="Don't mutate in place: build a new array (spread, toSorted, toSpliced, toReversed, with, map/filter/reduce).", severity="error")
 }

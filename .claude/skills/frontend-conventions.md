@@ -139,6 +139,16 @@ Biome also sorts JSX attributes and object keys (`useSortedKeys`). Where key ord
 
 Tailwind CSS 4 utilities in `className`; tokens in `src/styles/global/index.css` under `@theme` (e.g. `--color-default-background` becomes `bg-default-background`). Import the global CSS once, in `app/layout.tsx` (and `.storybook/preview.tsx`). Use `classnames` for conditional classes and `next/image` with explicit `width`/`height` and translated `alt` text. No CSS-in-JS.
 
+## Functional style
+
+Rules in CLAUDE.md ("Functional style & immutability"), enforced by Biome as errors. When writing a module:
+
+- `const` and new values only: spreads, `toSorted`, `map`/`filter`/`reduce`, `Object.fromEntries`; never `push`/`sort`/`splice` or a reassigned `let`.
+- Props, types and constants are `readonly` (`Readonly<{…}>`, `as const`); response schemas get `.readonly()`.
+- Api functions return `Result<T, ApiError>`; hooks `unwrapOrThrow`; components never `try/catch` an API call.
+- A `.helpers.ts` is pure: input in, value (or translation key) out.
+- State that must outlive a render outside React goes in `createCell` (`@Libs/cell`), not a module-level `let`.
+
 ## Quick checklist when adding a new module
 
 1. Where does it go? Generic and domain-agnostic → `components/ui`; app-aware and shared across routes → `components/domain`; one route only → next to its `app/<route>/page.tsx`; server data → `api/<resource>` + `api/schemas/<resource>` + a hook in `hooks/`; pure logic → `lib/`.

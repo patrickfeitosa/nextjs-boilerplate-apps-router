@@ -47,6 +47,18 @@ Node 24 (LTS) is the target (`.nvmrc`; run `nvm use`), `engines` allows ≥ 22.1
 - UI primitives are shadcn/ui in `components/ui/<Name>/` (folder-per-module; `cn()` from `@Libs/utils` inside them, `classnames` elsewhere).
 - Tests: `renderWithProviders(ui, { user: makeUser() })` renders as a logged-in user. The auth fixtures in `src/test/msw/handlers.ts` (`currentUserFixture`, `loginChallengeFixture`, `LOGIN_CODE_FIXTURE`) feed both MSW and `e2e/support/mock-api.ts` (`mockAuthApi`). Server Components can't be mocked from Playwright, so e2e follows the browser's flows, not the logged-in pages.
 
+## Functional style & immutability
+
+Enforced by Biome as **errors** (`biome.json` rules and the GritQL plugins in `biome-plugins/`, on `src/` outside tests, stories and `src/test/`).
+
+- **`const` only:** no `let`, no reassigned parameter, no `delete`. Derive a new value instead.
+- **Never change data in place:** spreads, `toSorted`/`toSpliced`/`with`, `map`/`filter`/`flatMap`/`reduce`, `Object.fromEntries`. No `push`/`splice`/`sort`/`reverse`/`pop`/`shift`/`unshift` (`router.push` is fine), no `.set`/`.add` on long-lived Maps and Sets.
+- **Everything `readonly`:** props (`Readonly<{…}>`), `readonly T[]`, `ReadonlySet`, `as const` constants, Zod `.readonly()` on response schemas.
+- **Errors are values:** api functions take the `ApiClient` and return `Result<T, ApiError>` (`@Libs/result`: `map`, `flatMap`, `match`, `fromSafeParse`, `tryCatch`, …); `ApiError` is plain data. Only hooks throw (`.then(unwrapOrThrow)`), for TanStack Query; forms use `match(await settle(mutation.mutateAsync(…)), { ok, err })`, never `try/catch`.
+- **No work at import:** `app/providers.tsx` creates the API client, the i18n instance and the QueryClient once; tests build their own.
+- **State outside React** lives in a `createCell` (`@Libs/cell`), the one sanctioned mutable variable (its `let` carries the only `biome-ignore`). Server state lives in the Query cache, written with `setQueryData`, never mutated.
+- **Tests** render through the provider helpers (fresh client, i18n and QueryClient per test) and keep no module-level mutable state.
+
 ## Conventions
 
 - **Folder-per-module + naming + props + forms + i18n + imports:** read `.claude/skills/frontend-conventions.md` before adding anything under `src/`.
