@@ -1,3 +1,4 @@
+import type { ApiError } from '@Api/client';
 import type { CurrentUser } from '@Schemas/auth';
 
 /** A logged-in member as /api/me returns them; pass `role: 'admin'` and its permissions for an admin. */
@@ -18,4 +19,15 @@ export const makeUser = (overrides: Partial<CurrentUser> = {}): CurrentUser => (
   status: 'active',
   username: 'ada',
   ...overrides,
+});
+
+/** A failed API call as mutations reject with it (an `ApiError`, plain data). */
+export const makeApiError = (
+  code: string,
+  details?: Readonly<Record<string, unknown>>,
+): ApiError => ({
+  code,
+  kind: 'ApiError',
+  message: code,
+  ...(details ? { details } : {}),
 });

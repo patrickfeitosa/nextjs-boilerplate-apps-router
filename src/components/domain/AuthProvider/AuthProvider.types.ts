@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react';
-import type { CurrentUser } from '@Schemas/auth';
+import type { SessionRefresher } from '@Api/client';
 
 export type AuthProviderProps = Readonly<{
   children: ReactNode;
-  /** The user as the server saw them for this request (`/api/me`), `null` when anonymous. */
-  initialUser: CurrentUser | null;
+  /** The browser's refresher; a refresh the API refuses means nobody is logged in any more. */
+  refresher?: SessionRefresher | undefined;
 }>;

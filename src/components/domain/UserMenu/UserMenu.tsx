@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { LogOut, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
+import { settle } from '@Api/client';
 import { Button } from '@Ui/Button';
 import {
   DropdownMenu,
@@ -38,7 +39,8 @@ export const UserMenu = () => {
   }
 
   const handleLogout = async () => {
-    await logout.mutateAsync().catch(() => undefined);
+    // Logged out locally either way (the hook forgets the session on settle); the result is not needed.
+    await settle(logout.mutateAsync());
     toast.success(t('user.loggedOut'));
     router.push('/');
     router.refresh();

@@ -1,7 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { makeUser } from '@Test/fixtures';
+import { makeApiError, makeUser } from '@Test/fixtures';
 import { renderWithProviders } from '@Test/render';
 import { LoginCodeForm } from './LoginCodeForm';
 
@@ -14,8 +14,8 @@ vi.mock('@Hooks/useLogin', () => ({
   useLogin: () => ({ complete: { isPending: false, mutateAsync: completeLogin }, start: {} }),
 }));
 
-const apiError = (code: string, details?: Record<string, unknown>) =>
-  Object.assign(new Error(code), { code, details });
+const apiError = (code: string, details?: Readonly<Record<string, unknown>>) =>
+  makeApiError(code, details);
 
 const renderForm = () =>
   renderWithProviders(

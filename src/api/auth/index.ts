@@ -5,6 +5,7 @@ export {
   type Locale,
   logOut,
   logOutEverywhere,
+  meQueryKey,
   register,
   resendVerification,
   resetPassword,

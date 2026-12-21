@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Link from 'next/link';
 import { MailCheck } from 'lucide-react';
+import { settle } from '@Api/client';
 import { AuthCard } from '@Domain/AuthCard';
 import { Button } from '@Ui/Button';
 import { useResendVerification } from '@Hooks/useResendVerification';
@@ -33,7 +34,8 @@ export const CheckEmailNotice = (props: CheckEmailNoticeProps) => {
       return;
     }
 
-    await resend.mutateAsync(email).catch(() => undefined);
+    // The API answers 202 whatever happens (it reveals nothing); the cooldown starts either way.
+    await settle(resend.mutateAsync(email));
     setCooldown(RESEND_COOLDOWN_SECONDS);
   };
 

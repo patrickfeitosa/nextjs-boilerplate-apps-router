@@ -2,7 +2,8 @@ import type { ReactElement, ReactNode } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { type RenderOptions, render } from '@testing-library/react';
-import { createApiClient } from '@Api/client';
+import { meQueryKey } from '@Api/auth';
+import { createApiClient, type SessionRefresher } from '@Api/client';
 import type { CurrentUser } from '@Schemas/auth';
 import { AuthProvider } from '@Domain/AuthProvider';
 import { ApiClientProvider } from '@Hooks/useApiClient';
@@ -11,6 +12,8 @@ import { createQueryClient } from '@Libs/query-client';
 
 type ProvidersOptions = RenderOptions &
   Readonly<{
+    /** Lets a spec drive session expiry (`createSessionRefresher` with a fake `send`). */
+    refresher?: SessionRefresher;
     /** Who is logged in (`makeUser()`), or nobody (the default). */
     user?: CurrentUser | null;
   }>;
@@ -25,15 +28,18 @@ export const createTestContext = () => ({
 });
 
 export const renderWithProviders = (ui: ReactElement, options: ProvidersOptions = {}) => {
-  const { user = null, ...renderOptions } = options;
+  const { refresher, user = null, ...renderOptions } = options;
   const context = createTestContext();
+
+  // What the root layout does with the server's answer.
+  context.queryClient.setQueryData(meQueryKey, user);
 
   // As `wrapper`, so `rerender` keeps the providers.
   const wrapper = ({ children }: { readonly children: ReactNode }) => (
     <I18nextProvider i18n={context.i18n}>
       <ApiClientProvider client={context.apiClient}>
         <QueryClientProvider client={context.queryClient}>
-          <AuthProvider initialUser={user}>{children}</AuthProvider>
+          <AuthProvider refresher={refresher}>{children}</AuthProvider>
         </QueryClientProvider>
       </ApiClientProvider>
     </I18nextProvider>

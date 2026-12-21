@@ -1,8 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { completeLogin, startLogin } from '@Api/auth';
+import { completeLogin, meQueryKey, startLogin } from '@Api/auth';
 import type { LoginInput } from '@Schemas/auth';
 import { useApiClient } from '@Hooks/useApiClient';
-import { useAuth } from '@Hooks/useAuth';
 import { unwrapOrThrow } from '@Libs/result';
 
 /**
@@ -11,7 +10,6 @@ import { unwrapOrThrow } from '@Libs/result';
  */
 export const useLogin = () => {
   const client = useApiClient();
-  const { setUser } = useAuth();
   const queryClient = useQueryClient();
 
   const start = useMutation({
@@ -22,7 +20,7 @@ export const useLogin = () => {
     mutationFn: (input: { readonly challengeId: string; readonly code: string }) =>
       completeLogin(client, input).then(unwrapOrThrow),
     onSuccess: (user) => {
-      setUser(user);
+      queryClient.setQueryData(meQueryKey, user);
       // Anything cached while anonymous may look different now (e.g. what the user may edit).
       void queryClient.invalidateQueries();
     },

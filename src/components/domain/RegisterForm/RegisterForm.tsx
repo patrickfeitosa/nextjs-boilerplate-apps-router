@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Loader2 } from 'lucide-react';
+import { settle } from '@Api/client';
 import { type RegisterInput, registerSchema } from '@Schemas/auth';
 import { AuthCard } from '@Domain/AuthCard';
 import { FormField } from '@Domain/FormField';
@@ -15,6 +16,8 @@ import { PasswordInput } from '@Ui/PasswordInput';
 import { useHydrated } from '@Hooks/useHydrated';
 import { useRegister } from '@Hooks/useRegister';
 import { errorCodeOf, getAuthErrorKey } from '@Libs/api-error';
+import { match } from '@Libs/result';
+import { FIELD_BY_CODE } from './RegisterForm.constants';
 
 export const RegisterForm = () => {
   const { t } = useTranslation('auth');
@@ -39,26 +42,15 @@ export const RegisterForm = () => {
       : undefined;
   };
 
-  const onSubmit = async (values: RegisterInput) => {
-    try {
-      await registration.mutateAsync(values);
-      router.push(`/register/check-email?email=${encodeURIComponent(values.email.trim())}`);
-    } catch (error) {
-      const code = errorCodeOf(error);
-      const field =
-        code === 'USERNAME_TAKEN' || code === 'INVALID_USERNAME'
-          ? 'username'
-          : code === 'WEAK_PASSWORD'
-            ? 'password'
-            : code === 'INVALID_EMAIL'
-              ? 'email'
-              : code === 'INVALID_NAME'
-                ? 'name'
-                : 'root';
-
-      setError(field, { message: getAuthErrorKey(error) });
-    }
-  };
+  const onSubmit = async (values: RegisterInput) =>
+    match(await settle(registration.mutateAsync(values)), {
+      err: (error) =>
+        setError(FIELD_BY_CODE[errorCodeOf(error) ?? ''] ?? 'root', {
+          message: getAuthErrorKey(error),
+        }),
+      ok: () =>
+        router.push(`/register/check-email?email=${encodeURIComponent(values.email.trim())}`),
+    });
 
   return (
     <AuthCard

@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { REGEXP_ONLY_DIGITS } from 'input-otp';
 import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { settle } from '@Api/client';
 import { LOGIN_CODE_LENGTH, loginCodeSchema } from '@Schemas/auth';
 import { AuthCard } from '@Domain/AuthCard';
 import { Button } from '@Ui/Button';
@@ -15,9 +16,10 @@ import { Label } from '@Ui/Label';
 import { useHydrated } from '@Hooks/useHydrated';
 import { useLogin } from '@Hooks/useLogin';
 import { attemptsLeftOf, errorCodeOf, getAuthErrorKey } from '@Libs/api-error';
+import { match } from '@Libs/result';
 import type { LoginCodeFormProps } from './LoginCodeForm.types';
 
-const SLOTS = Array.from({ length: LOGIN_CODE_LENGTH }, (_, index) => index);
+const SLOTS: readonly number[] = Array.from({ length: LOGIN_CODE_LENGTH }, (_, index) => index);
 
 /** Step two: the code from the email. A complete code submits on its own. */
 export const LoginCodeForm = (props: LoginCodeFormProps) => {
@@ -39,24 +41,25 @@ export const LoginCodeForm = (props: LoginCodeFormProps) => {
 
     setError(null);
 
-    try {
-      const user = await complete.mutateAsync({ challengeId, code: value });
+    match(await settle(complete.mutateAsync({ challengeId, code: value })), {
+      err: (failure) => {
+        const attemptsLeft = attemptsLeftOf(failure);
 
-      toast.success(t('code.welcome', { name: user.name }));
-      router.replace(next);
-      // Server Components (the header, the list) render again with the session.
-      router.refresh();
-    } catch (failure) {
-      const attemptsLeft = attemptsLeftOf(failure);
-
-      setCode('');
-      setLocked(errorCodeOf(failure) === 'TOO_MANY_ATTEMPTS');
-      setError(
-        attemptsLeft === undefined
-          ? t(getAuthErrorKey(failure))
-          : t('code.attemptsLeft', { count: attemptsLeft }),
-      );
-    }
+        setCode('');
+        setLocked(errorCodeOf(failure) === 'TOO_MANY_ATTEMPTS');
+        setError(
+          attemptsLeft === undefined
+            ? t(getAuthErrorKey(failure))
+            : t('code.attemptsLeft', { count: attemptsLeft }),
+        );
+      },
+      ok: (user) => {
+        toast.success(t('code.welcome', { name: user.name }));
+        router.replace(next);
+        // Server Components (the header, the list) render again with the session.
+        router.refresh();
+      },
+    });
   };
 
   return (

@@ -47,6 +47,12 @@ export const resetPassword = (
   input: { readonly password: string; readonly token: string },
 ) => client.send('/auth/reset-password', input);
 
+/**
+ * The Query cache key of "who is logged in" (`getCurrentUser`). Plain data in a framework-free
+ * module, so the root layout (a Server Component) can seed it without importing any hook.
+ */
+export const meQueryKey = ['me'] as const;
+
 /** The browser's client, or one a Server Component built that forwards the cookies. */
 export const getCurrentUser = (client: ApiClient): Outcome<CurrentUser> =>
   client.get('/me', currentUserSchema);

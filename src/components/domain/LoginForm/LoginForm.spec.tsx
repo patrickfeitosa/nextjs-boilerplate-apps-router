@@ -1,6 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeApiError } from '@Test/fixtures';
 import { renderWithProviders } from '@Test/render';
 import { LoginForm } from './LoginForm';
 
@@ -18,7 +19,7 @@ vi.mock('@Hooks/useResendVerification', () => ({
   useResendVerification: () => ({ isPending: false, isSuccess: false, mutate: resend }),
 }));
 
-const apiError = (code: string) => Object.assign(new Error(code), { code });
+const apiError = (code: string) => makeApiError(code);
 
 const fillAndSubmit = async (identifier: string, password: string) => {
   await userEvent.type(screen.getByLabelText('Email or username'), identifier);

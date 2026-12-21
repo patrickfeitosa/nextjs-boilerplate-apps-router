@@ -82,6 +82,18 @@ This applies to our own named types (component props, a hook's options, a mutati
 
 Any form with more than one field and/or real validation (required fields, conditional requirements, cross-field rules) uses `react-hook-form` with `@hookform/resolvers/zod`, not hand-rolled `useState` + manual error flags. Define validation as a Zod schema (a `.schema.ts` sibling of the component, same idea as `api/schemas/**`, just component-scoped) and wire it via `zodResolver`. Form components are client components.
 
+Submit with `mutateAsync` wrapped in `settle` (from `@Api/client`) and fold the `Result` with `match` (from `@Libs/result`) — no `try/catch`:
+
+```tsx
+const onSubmit = async (values: LoginInput) =>
+  match(await settle(start.mutateAsync(values)), {
+    err: (error) => setError('root', { message: getAuthErrorKey(error) }),
+    ok: (challenge) => router.push(`/login/code?challenge=${challenge.challengeId}`),
+  });
+```
+
+Map API error codes to fields with a `Readonly<Record<code, field>>` in `.constants.ts` (see `RegisterForm`), not nested ternaries. In specs, reject mocked mutations with `makeApiError(code)` from `@Test/fixtures`.
+
 "When necessary" cuts the other way too: a single controlled input with no validation (a search box, a plain filter `<select>`) stays a plain controlled component.
 
 ## i18n boundary

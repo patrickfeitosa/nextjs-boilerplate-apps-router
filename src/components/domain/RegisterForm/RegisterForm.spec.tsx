@@ -1,6 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeApiError } from '@Test/fixtures';
 import { renderWithProviders } from '@Test/render';
 import { RegisterForm } from './RegisterForm';
 
@@ -65,7 +66,7 @@ describe('RegisterForm', () => {
   });
 
   it('puts a taken username under the username field', async () => {
-    registerUser.mockRejectedValue(Object.assign(new Error('x'), { code: 'USERNAME_TAKEN' }));
+    registerUser.mockRejectedValue(makeApiError('USERNAME_TAKEN'));
     renderWithProviders(<RegisterForm />);
 
     await fill(valid);

@@ -3,6 +3,7 @@
 import { useTranslation } from 'react-i18next';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
+import { settle } from '@Api/client';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,7 +32,8 @@ export const AccountPanel = () => {
   }
 
   const handleLogoutEverywhere = async () => {
-    await logoutEverywhere.mutateAsync().catch(() => undefined);
+    // Logged out locally either way (the hook forgets the session on settle); the result is not needed.
+    await settle(logoutEverywhere.mutateAsync());
     toast.success(t('account:loggedOutEverywhere'));
     router.push('/login');
     router.refresh();
