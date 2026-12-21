@@ -1,5 +1,4 @@
-import { initReactI18next } from 'react-i18next';
-import i18n from 'i18next';
+import { createInstance, type i18n } from 'i18next';
 import enAccount from './locales/en/account.json';
 import enAuth from './locales/en/auth.json';
 import enCommon from './locales/en/common.json';
@@ -16,14 +15,23 @@ export const resources = {
   pt: { account: ptAccount, auth: ptAuth, common: ptCommon, main: ptMain },
 } as const;
 
-if (!i18n.isInitialized) {
-  i18n.use(initReactI18next).init({
+/**
+ * A fresh i18next instance, ready to use (the resources are bundled, so `init` completes
+ * synchronously). Nothing happens at import: the app's providers create one per React tree (so
+ * concurrent server renders never share a language) and pass it to `<I18nextProvider>`; every
+ * test and story gets its own.
+ */
+export const createI18n = (lng = 'en'): i18n => {
+  const instance = createInstance({
     defaultNS,
     fallbackLng: 'en',
+    initAsync: false,
     interpolation: { escapeValue: false },
-    lng: 'en',
+    lng,
     resources,
   });
-}
 
-export default i18n;
+  void instance.init();
+
+  return instance;
+};

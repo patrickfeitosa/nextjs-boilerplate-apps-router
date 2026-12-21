@@ -1,9 +1,6 @@
-import { apiClient } from '@Api/client';
+import type { ApiClient, ApiError } from '@Api/client';
 import { type Health, healthSchema } from '@Schemas/health';
+import type { Result } from '@Libs/result';
 
-export const getHealth = async (): Promise<Health> => {
-  const { data } = await apiClient.get('/health');
-
-  // Runtime-validate every API response.
-  return healthSchema.parse(data);
-};
+export const getHealth = (client: ApiClient): Promise<Result<Health, ApiError>> =>
+  client.get('/health', healthSchema);

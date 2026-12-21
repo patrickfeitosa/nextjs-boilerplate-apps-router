@@ -1,5 +1,4 @@
-import type { AxiosInstance } from 'axios';
-import { apiClient } from '@Api/client';
+import type { ApiClient, ApiError } from '@Api/client';
 import {
   type CurrentUser,
   currentUserSchema,
@@ -7,45 +6,47 @@ import {
   loginChallengeSchema,
   type RegisterInput,
 } from '@Schemas/auth';
+import type { Result } from '@Libs/result';
 
 // Every call of the identity flows (the NestJS boilerplate's /api/auth routes). Tokens never
 // appear here: the API sets and clears httpOnly cookies itself, and responses carry the user and
-// expiry times only.
+// expiry times only. Each function takes the client and returns a `Result`; none throws.
 
 export type Locale = 'en' | 'pt';
 
-const send = async (path: string, body?: unknown): Promise<void> => {
-  await apiClient.post(path, body);
-};
+type Outcome<T> = Promise<Result<T, ApiError>>;
 
-export const register = (input: RegisterInput & { locale: Locale }) =>
-  send('/auth/register', input);
+export const register = (client: ApiClient, input: RegisterInput & { readonly locale: Locale }) =>
+  client.send('/auth/register', input);
 
-export const verifyEmail = (token: string) => send('/auth/verify-email', { token });
+export const verifyEmail = (client: ApiClient, token: string) =>
+  client.send('/auth/verify-email', { token });
 
-export const resendVerification = (email: string) => send('/auth/resend-verification', { email });
+export const resendVerification = (client: ApiClient, email: string) =>
+  client.send('/auth/resend-verification', { email });
 
-export const startLogin = async (input: {
-  identifier: string;
-  password: string;
-}): Promise<LoginChallenge> =>
-  loginChallengeSchema.parse((await apiClient.post('/auth/login', input)).data);
+export const startLogin = (
+  client: ApiClient,
+  input: { readonly identifier: string; readonly password: string },
+): Outcome<LoginChallenge> => client.post('/auth/login', input, loginChallengeSchema);
 
-export const completeLogin = async (input: {
-  challengeId: string;
-  code: string;
-}): Promise<CurrentUser> =>
-  currentUserSchema.parse((await apiClient.post('/auth/login/verify', input)).data);
+export const completeLogin = (
+  client: ApiClient,
+  input: { readonly challengeId: string; readonly code: string },
+): Outcome<CurrentUser> => client.post('/auth/login/verify', input, currentUserSchema);
 
-export const logOut = () => send('/auth/logout');
+export const logOut = (client: ApiClient) => client.send('/auth/logout');
 
-export const logOutEverywhere = () => send('/auth/logout-all');
+export const logOutEverywhere = (client: ApiClient) => client.send('/auth/logout-all');
 
-export const forgotPassword = (email: string) => send('/auth/forgot-password', { email });
+export const forgotPassword = (client: ApiClient, email: string) =>
+  client.send('/auth/forgot-password', { email });
 
-export const resetPassword = (input: { password: string; token: string }) =>
-  send('/auth/reset-password', input);
+export const resetPassword = (
+  client: ApiClient,
+  input: { readonly password: string; readonly token: string },
+) => client.send('/auth/reset-password', input);
 
-/** `client`: the browser's by default; Server Components pass one that forwards the cookies. */
-export const getCurrentUser = async (client: AxiosInstance = apiClient): Promise<CurrentUser> =>
-  currentUserSchema.parse((await client.get('/me')).data);
+/** The browser's client, or one a Server Component built that forwards the cookies. */
+export const getCurrentUser = (client: ApiClient): Outcome<CurrentUser> =>
+  client.get('/me', currentUserSchema);

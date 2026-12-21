@@ -33,7 +33,7 @@ Three layers, deliberately not redundant:
 Loaded for every unit test via `vitest.config.ts`:
 
 - `@testing-library/jest-dom/vitest` matchers.
-- `import '@I18n'` — initializes i18next (English), so components using `useTranslation` render real text.
+- Nothing global is initialised: render through `renderWithProviders`, which builds a fresh API client, i18n instance (English) and QueryClient per test. A bare `render()` has no translations.
 - MSW server lifecycle: `listen({ onUnhandledRequest: 'error' })`, `resetHandlers()` after each test, `close()` at the end, plus RTL `cleanup()`.
 - Vitest globals are **not** enabled: import `describe`, `it`, `expect`, `vi` from `vitest`.
 
@@ -60,7 +60,7 @@ Override a handler for one test with `server.use(http.get(..., () => HttpRespons
 ### Pure functions, schemas, api functions
 
 - Helpers and schemas: no mocking; test directly. For Zod schemas use `.safeParse()` and assert on `success` and `error.issues`.
-- Api functions (`getHealth`): rely on the MSW handler; assert the parsed result, and use `server.use` to return a malformed body and assert it rejects (response validation).
+- Api functions (`getHealth(createApiClient({ baseURL: '/api' }))`): rely on the MSW handler; assert the `Ok` value, and use `server.use` to return a malformed body or an error status and assert the `Err` (they never reject).
 - Hooks: render with `renderHook` inside a `QueryClientProvider` wrapper (or the `renderWithProviders` pattern) and `await waitFor(...)`.
 
 ## E2E tests (`e2e/*.spec.ts`)

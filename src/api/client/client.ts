@@ -1,71 +1,95 @@
-import axios, { type AxiosError, type AxiosInstance, type InternalAxiosRequestConfig } from 'axios';
-import { sessionRefresher } from './session-refresh';
+import axios, { type AxiosRequestConfig } from 'axios';
+import { z } from 'zod';
+import { err, flatMap, fromPromise, fromSafeParse, map, ok, type Result } from '@Libs/result';
+import type { ApiClient, ApiClientOptions, ApiError, ResponseSchema } from './client.types';
 
 /** The API's error body: `{ statusCode, code, message, details? }` (NestJS boilerplate). */
-type ApiErrorBody = {
-  code?: string;
-  details?: Record<string, unknown>;
-  message?: string;
-};
-
-// A failed call. `code` is the API's typed error code (INVALID_CREDENTIALS, TOO_MANY_ATTEMPTS,
-// ...), the thing the UI branches on; `message` is for logs, never shown to users.
-export class ApiError extends Error {
-  readonly code: string;
-  readonly details?: Record<string, unknown>;
-  readonly status?: number;
-
-  constructor(message: string, status?: number, body?: ApiErrorBody) {
-    super(body?.message ?? message);
-    this.name = 'ApiError';
-    this.status = status;
-    this.code = body?.code ?? (status && status >= 500 ? 'INTERNAL_ERROR' : 'UNKNOWN');
-    this.details = body?.details;
-  }
-}
+const errorBodySchema = z.object({
+  code: z.string().optional(),
+  details: z.record(z.string(), z.unknown()).optional(),
+  message: z.string().optional(),
+});
 
 /** The auth flows themselves never trigger a refresh. */
 const AUTH_ROUTE = /\/auth\//;
 
-type RetriableConfig = InternalAxiosRequestConfig & { _refreshed?: boolean };
+export const isApiError = (value: unknown): value is ApiError =>
+  typeof value === 'object' && value !== null && (value as { kind?: unknown }).kind === 'ApiError';
 
-/**
- * Normalises every failure into an ApiError. In the browser, a 401 first refreshes the session
- * once (`sessionRefresher`: single-flight, Web Lock across tabs) and replays the call.
- */
-export const withApiErrors = (client: AxiosInstance, refresh?: () => Promise<boolean>) => {
-  client.interceptors.response.use(
-    (response) => response,
-    async (error: unknown) => {
-      if (!axios.isAxiosError(error)) {
-        return Promise.reject(error);
-      }
+/** Normalises whatever a call failed with into one shape. */
+export const toApiError = (cause: unknown): ApiError => {
+  if (isApiError(cause)) {
+    return cause;
+  }
 
-      const { config, response } = error as AxiosError<ApiErrorBody>;
-      const retriable = config as RetriableConfig | undefined;
+  if (!axios.isAxiosError(cause)) {
+    return {
+      code: 'UNKNOWN',
+      kind: 'ApiError',
+      message: cause instanceof Error ? cause.message : String(cause),
+    };
+  }
 
-      if (
-        refresh &&
-        retriable &&
-        response?.status === 401 &&
-        !retriable._refreshed &&
-        !AUTH_ROUTE.test(retriable.url ?? '')
-      ) {
-        retriable._refreshed = true;
+  const status = cause.response?.status;
+  const parsed = errorBodySchema.safeParse(cause.response?.data);
+  const body = parsed.success ? parsed.data : {};
 
-        if (await refresh()) {
-          return client.request(retriable);
-        }
-      }
-
-      return Promise.reject(new ApiError(error.message, response?.status, response?.data));
-    },
-  );
-
-  return client;
+  return {
+    code: body.code ?? (status && status >= 500 ? 'INTERNAL_ERROR' : 'UNKNOWN'),
+    kind: 'ApiError',
+    message: body.message ?? cause.message,
+    ...(body.details ? { details: body.details } : {}),
+    ...(status === undefined ? {} : { status }),
+  };
 };
 
-export const apiClient = withApiErrors(
-  axios.create({ baseURL: '/api', timeout: 10_000 }),
-  typeof window === 'undefined' ? undefined : sessionRefresher.refresh,
-);
+/** A promise's outcome as a `Result` with an `ApiError`: for `mutateAsync` in forms. */
+export const settle = <T>(promise: Promise<T>): Promise<Result<T, ApiError>> =>
+  fromPromise(promise, toApiError);
+
+const validated =
+  <T>(path: string, schema: ResponseSchema<T>) =>
+  (data: unknown): Result<T, ApiError> =>
+    // Runtime-validate every API response.
+    fromSafeParse(schema.safeParse(data), (issues) => ({
+      code: 'INVALID_RESPONSE',
+      kind: 'ApiError' as const,
+      message: `Unexpected response from ${path}: ${issues.message}`,
+    }));
+
+/**
+ * Builds an API client. Nothing happens at import: the browser's is created in the app's
+ * providers, a Server Component builds one per request (`@Api/server`), and tests their own.
+ * In the browser, a 401 first renews the session once (`refresh`: single-flight, Web Lock
+ * across tabs) and replays the call.
+ */
+export const createApiClient = (options: ApiClientOptions): ApiClient => {
+  const { baseURL, headers, refresh, timeout = 10_000 } = options;
+  const http = axios.create({ baseURL, headers: { ...headers }, timeout });
+
+  const attempt = (config: AxiosRequestConfig) =>
+    fromPromise(http.request<unknown>(config), (cause): unknown => cause);
+
+  const isExpiredSession = (cause: unknown, path: string) =>
+    axios.isAxiosError(cause) && cause.response?.status === 401 && !AUTH_ROUTE.test(path);
+
+  const request = async (config: AxiosRequestConfig): Promise<Result<unknown, ApiError>> => {
+    const path = config.url ?? '';
+    const first = await attempt(config);
+    const replayed =
+      !first.ok && refresh && isExpiredSession(first.error, path) && (await refresh())
+        ? await attempt(config)
+        : first;
+
+    return replayed.ok ? ok(replayed.value.data) : err(toApiError(replayed.error));
+  };
+
+  return {
+    get: async (path, schema) =>
+      flatMap(await request({ method: 'get', url: path }), validated(path, schema)),
+    post: async (path, body, schema) =>
+      flatMap(await request({ data: body, method: 'post', url: path }), validated(path, schema)),
+    send: async (path, body) =>
+      map(await request({ data: body, method: 'post', url: path }), () => undefined),
+  };
+};

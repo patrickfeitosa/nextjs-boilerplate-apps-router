@@ -4,8 +4,6 @@ import { cleanup } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 import { server } from '@Test/msw/server';
 
-import '@I18n';
-
 // jsdom lacks these; Radix (menus, dialogs) and input-otp use them.
 globalThis.ResizeObserver ??= class {
   observe() {}

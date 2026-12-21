@@ -1,4 +1,5 @@
-export { ApiError, apiClient, withApiErrors } from './client';
+export { createApiClient, isApiError, settle, toApiError } from './client';
+export type { ApiClient, ApiClientOptions, ApiError, ResponseSchema } from './client.types';
 export {
   createSessionRefresher,
   type LockManagerLike,

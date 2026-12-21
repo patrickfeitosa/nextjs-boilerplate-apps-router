@@ -30,7 +30,8 @@ Node 24 (LTS) is the target (`.nvmrc`; run `nvm use`), `engines` allows ≥ 22.1
 `src/app` is routing only. Everything else is layered, and data flows one way: `api` → `hooks` → components/pages. Components never call axios directly. Full tree, layer table and alias list: [`STRUCTURE.md`](STRUCTURE.md).
 
 - **Server vs Client Components:** Server Components by default. Add `'use client'` only to the leaf that needs state, effects, event handlers, TanStack Query, `react-hook-form` or `react-i18next` hooks. Providers live in `app/providers.tsx` (client) and are mounted in `app/layout.tsx`.
-- **Validation:** every API response goes through a Zod schema in `api/schemas/<resource>/` (`schema.parse(data)` in the api function). Validate URL search params with a Zod schema too.
+- **Validation and errors:** every API response goes through a Zod schema in `api/schemas/<resource>/` (`client.get/post(path, …, schema)` uses `safeParse`). Api functions take the `ApiClient` and return `Promise<Result<T, ApiError>>`; they never throw. `ApiError` is plain data (`kind`, `code`, `status`, `details`). Hooks are the one place that throws (`mutationFn: (x) => verb(client, x).then(unwrapOrThrow)`), because TanStack Query needs a rejection to set `error`. Validate URL search params with a Zod schema too.
+- **No work at import:** `app/providers.tsx` creates the browser's API client (`createApiClient`), i18n instance (`createI18n`) and QueryClient once; Server Components build their own client per request (`@Api/server`).
 - **Server state:** TanStack Query only, through hooks in `hooks/`. Defaults live in `lib/query-client.ts`.
 - **i18n:** every user-facing string goes through `react-i18next` (`en` and `pt` locales). Shared text is in the `common` namespace; a component/route uses its own namespace. Props that become display text take already-translated strings.
 - **Styling:** Tailwind CSS 4 utilities; design tokens in `src/styles/global/index.css` under `@theme`. Use `classnames` for conditional classes. No CSS-in-JS.
@@ -39,7 +40,7 @@ Node 24 (LTS) is the target (`.nvmrc`; run `nvm use`), `engines` allows ≥ 22.1
 
 - Pairs with `nestjs-boilerplate-hexagonal` (its identity context, ADR-0010–0012 there): run it on :3001 and set `BACKEND_URL=http://localhost:3001/api`. Emails (verification links, login codes) land in its Mailpit (http://localhost:8025).
 - Tokens are httpOnly cookies set by the API; nothing here reads or stores them. `src/proxy.ts` (`decideNavigation` in `@Libs/session`) refreshes an expired session on navigation (redirect through `GET /api/auth/refresh`) and sends visitors of protected pages to `/login?next=`. A new protected page goes into `PROTECTED` there.
-- `apiClient` refreshes and replays once on a 401 (`sessionRefresher`: single-flight, Web Lock across tabs). Only a refresh the API refuses ends the session; no answer or a 5xx keeps it.
+- The browser's API client refreshes and replays once on a 401 (`sessionRefresher`: single-flight, Web Lock across tabs). Only a refresh the API refuses ends the session; no answer or a 5xx keeps it.
 - `useAuth()` → `user` and `can(permission)`, seeded by the layout (`getServerUser()`; `null` without `BACKEND_URL`). Hide what the user may not do; the API still decides.
 - Routes (route group `app/(account)/`): `/register` → `/register/check-email` → `/verify-email?token=`; `/login` → `/login/code`; `/forgot-password` → `/reset-password?token=`; `/account`. Forms are client components in `components/domain/` over hooks; the code field is shadcn's `InputOTP`. i18n namespaces `auth`, `account`.
 - UI primitives are shadcn/ui in `components/ui/<Name>/` (folder-per-module; `cn()` from `@Libs/utils` inside them, `classnames` elsewhere).
