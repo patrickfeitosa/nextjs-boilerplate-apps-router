@@ -1,4 +1,5 @@
 {
+  "cancel": "Cancelar",
   "error": {
     "description": "Ocorreu um erro inesperado.",
     "retry": "Tentar novamente",
@@ -7,5 +8,22 @@
   "notFound": {
     "description": "A página que você procura não existe.",
     "title": "Página não encontrada"
+  },
+  "roles": {
+    "admin": "Admin",
+    "member": "Membro"
+  },
+  "statuses": {
+    "active": "Ativa",
+    "deactivated": "Desativada",
+    "pending_verification": "Aguardando confirmação do e-mail"
+  },
+  "user": {
+    "account": "Sua conta",
+    "loggedOut": "Você saiu da sua conta.",
+    "login": "Entrar",
+    "logout": "Sair",
+    "menu": "Menu da conta de {{name}}",
+    "register": "Cadastrar"
   }
 }

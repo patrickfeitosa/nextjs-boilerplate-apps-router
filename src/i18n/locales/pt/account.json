@@ -1,0 +1,12 @@
+{
+  "email": "E-mail",
+  "loggedOutEverywhere": "Você saiu de todos os dispositivos.",
+  "logoutEverywhere": "Sair de todos os dispositivos",
+  "name": "Nome",
+  "role": "Papel",
+  "sessions": "Sessões",
+  "sessionsBody": "Sair de todos os navegadores e dispositivos em que esta conta está conectada, incluindo este.",
+  "since": "Membro desde",
+  "title": "Sua conta",
+  "username": "Nome de usuário"
+}

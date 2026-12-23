@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What This Is
 
-A Next.js 16 (App Router) + React 19.2 + TypeScript starter. It's a boilerplate: the code is a small, working end-to-end example (`Main` component, `health` resource with schema → api → hook, i18n, tests, stories) meant to be copied and extended. The folder map is [`STRUCTURE.md`](STRUCTURE.md).
+A Next.js 16 (App Router) + React 19.2 + TypeScript starter. It's a boilerplate: the code is a small, working end-to-end example (`Main` component, `health` resource with schema → api → hook, i18n, tests, stories) plus accounts against the NestJS boilerplate's identity API, meant to be copied and extended. The folder map is [`STRUCTURE.md`](STRUCTURE.md).
 
 ## Commands
 
@@ -35,6 +35,16 @@ Node 24 (LTS) is the target (`.nvmrc`; run `nvm use`), `engines` allows ≥ 22.1
 - **i18n:** every user-facing string goes through `react-i18next` (`en` and `pt` locales). Shared text is in the `common` namespace; a component/route uses its own namespace. Props that become display text take already-translated strings.
 - **Styling:** Tailwind CSS 4 utilities; design tokens in `src/styles/global/index.css` under `@theme`. Use `classnames` for conditional classes. No CSS-in-JS.
 
+## Accounts and session
+
+- Pairs with `nestjs-boilerplate-hexagonal` (its identity context, ADR-0010–0012 there): run it on :3001 and set `BACKEND_URL=http://localhost:3001/api`. Emails (verification links, login codes) land in its Mailpit (http://localhost:8025).
+- Tokens are httpOnly cookies set by the API; nothing here reads or stores them. `src/proxy.ts` (`decideNavigation` in `@Libs/session`) refreshes an expired session on navigation (redirect through `GET /api/auth/refresh`) and sends visitors of protected pages to `/login?next=`. A new protected page goes into `PROTECTED` there.
+- `apiClient` refreshes and replays once on a 401 (`sessionRefresher`: single-flight, Web Lock across tabs). Only a refresh the API refuses ends the session; no answer or a 5xx keeps it.
+- `useAuth()` → `user` and `can(permission)`, seeded by the layout (`getServerUser()`; `null` without `BACKEND_URL`). Hide what the user may not do; the API still decides.
+- Routes (route group `app/(account)/`): `/register` → `/register/check-email` → `/verify-email?token=`; `/login` → `/login/code`; `/forgot-password` → `/reset-password?token=`; `/account`. Forms are client components in `components/domain/` over hooks; the code field is shadcn's `InputOTP`. i18n namespaces `auth`, `account`.
+- UI primitives are shadcn/ui in `components/ui/<Name>/` (folder-per-module; `cn()` from `@Libs/utils` inside them, `classnames` elsewhere).
+- Tests: `renderWithProviders(ui, { user: makeUser() })` renders as a logged-in user. The auth fixtures in `src/test/msw/handlers.ts` (`currentUserFixture`, `loginChallengeFixture`, `LOGIN_CODE_FIXTURE`) feed both MSW and `e2e/support/mock-api.ts` (`mockAuthApi`). Server Components can't be mocked from Playwright, so e2e follows the browser's flows, not the logged-in pages.
+
 ## Conventions
 
 - **Folder-per-module + naming + props + forms + i18n + imports:** read `.claude/skills/frontend-conventions.md` before adding anything under `src/`.
@@ -47,7 +57,7 @@ Node 24 (LTS) is the target (`.nvmrc`; run `nvm use`), `engines` allows ≥ 22.1
 
 ## Environment
 
-- `BACKEND_URL` — optional. When set (e.g. `http://localhost:8080`), `next.config.js` proxies `/api/*` to it. When unset, `/api` calls hit Next itself (and 404 unless you add route handlers).
+- `BACKEND_URL` — optional. When set, `next.config.js` proxies `/api/*` to `${BACKEND_URL}/*` (it replaces the `/api` prefix, so include the backend's own: `http://localhost:3001/api` for the NestJS boilerplate), and `getServerUser()` calls it for the session. When unset, `/api` calls hit Next itself (and 404 unless you add route handlers) and everybody is a visitor.
 
 ## CI
 

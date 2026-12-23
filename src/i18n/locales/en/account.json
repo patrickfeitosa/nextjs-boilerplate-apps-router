@@ -1,0 +1,12 @@
+{
+  "email": "Email",
+  "loggedOutEverywhere": "Logged out on every device.",
+  "logoutEverywhere": "Log out everywhere",
+  "name": "Name",
+  "role": "Role",
+  "sessions": "Sessions",
+  "sessionsBody": "Log out of every browser and device where this account is logged in, this one included.",
+  "since": "Member since",
+  "title": "Your account",
+  "username": "Username"
+}
