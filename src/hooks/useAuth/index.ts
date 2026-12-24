@@ -1,1 +1,1 @@
-export { AuthContext, type AuthState, useAuth } from './useAuth';
+export { type AuthState, useAuth } from './useAuth';

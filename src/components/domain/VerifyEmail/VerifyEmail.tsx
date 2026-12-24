@@ -1,6 +1,5 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import Link from 'next/link';
 import { CircleCheck, CircleX, Loader2 } from 'lucide-react';
@@ -13,17 +12,8 @@ import type { VerifyEmailProps } from './VerifyEmail.types';
 export const VerifyEmail = (props: VerifyEmailProps) => {
   const { token } = props;
   const { t } = useTranslation('auth');
-  const verification = useVerifyEmail();
-  const { mutate } = verification;
-  // Strict Mode runs effects twice in development; the token is single-use, so send it once.
-  const sent = useRef(false);
-
-  useEffect(() => {
-    if (token && !sent.current) {
-      sent.current = true;
-      mutate(token);
-    }
-  }, [mutate, token]);
+  // Sends the single-use token once, as soon as the page loads (deduplicated by the cache).
+  const verification = useVerifyEmail(token);
 
   if (!token) {
     return (

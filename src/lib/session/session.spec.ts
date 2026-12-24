@@ -34,19 +34,16 @@ describe('tokens', () => {
 });
 
 describe('safeNextPath', () => {
-  it('keeps same-site paths and drops anything else', () => {
+  it('keeps same-site paths', () => {
     expect(safeNextPath('/tasks/new?x=1')).toBe('/tasks/new?x=1');
-    for (const unsafe of [
-      '//evil.example',
-      '/\\evil',
-      'https://evil.example',
-      'tasks',
-      null,
-      undefined,
-    ]) {
-      expect(safeNextPath(unsafe)).toBe('/');
-    }
   });
+
+  it.each(['//evil.example', '/\\evil', 'https://evil.example', 'tasks', null, undefined])(
+    'drops %s',
+    (unsafe) => {
+      expect(safeNextPath(unsafe)).toBe('/');
+    },
+  );
 });
 
 describe('decideNavigation', () => {
@@ -65,20 +62,22 @@ describe('decideNavigation', () => {
     expect(decide({ hasSessionHint: true })).toMatchObject({ type: 'redirect' });
   });
 
-  it('sends anonymous visitors of protected pages to the login page and back', () => {
-    for (const pathname of ['/account', '/account/sessions']) {
+  it.each(['/account', '/account/sessions'])(
+    'sends anonymous visitors of %s to the login page and back',
+    (pathname) => {
       expect(decide({ pathname })).toEqual({
         location: `/login?next=${encodeURIComponent(pathname)}`,
         type: 'redirect',
       });
-    }
-  });
+    },
+  );
 
-  it('sends logged-in users away from guest-only pages', () => {
-    for (const pathname of ['/login', '/login/code', '/register', '/forgot-password']) {
+  it.each(['/login', '/login/code', '/register', '/forgot-password'])(
+    'sends logged-in users away from %s',
+    (pathname) => {
       expect(decide({ accessToken: fresh, pathname })).toEqual({ location: '/', type: 'redirect' });
-    }
-  });
+    },
+  );
 
   it('lets everything else through', () => {
     expect(decide({ pathname: '/' })).toEqual({ type: 'continue' });

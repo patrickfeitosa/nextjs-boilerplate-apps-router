@@ -1,31 +1,23 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
-import { sessionRefresher } from '@Api/client';
-import type { CurrentUser, Permission } from '@Schemas/auth';
-import { AuthContext } from '@Hooks/useAuth';
+import { useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { meQueryKey } from '@Api/auth';
 import type { AuthProviderProps } from './AuthProvider.types';
 
+/**
+ * Keeps the cached user (`useAuth`) in step with the session: when the API refuses to renew it
+ * (expired, revoked, deactivated), nobody is logged in any more. The user itself comes from the
+ * Query cache, seeded by the server; nothing here holds state.
+ */
 export const AuthProvider = (props: AuthProviderProps) => {
-  const { children, initialUser } = props;
-  const [user, setUser] = useState<CurrentUser | null>(initialUser);
+  const { children, refresher } = props;
+  const queryClient = useQueryClient();
 
-  // The server's view wins on every render it sends (after router.refresh(), a navigation).
-  useEffect(() => {
-    setUser(initialUser);
-  }, [initialUser]);
-
-  // A refresh that failed (expired, revoked, deactivated) means nobody is logged in any more.
-  useEffect(() => sessionRefresher.onSessionExpired(() => setUser(null)), []);
-
-  const value = useMemo(
-    () => ({
-      can: (permission: Permission) => user?.permissions.includes(permission) ?? false,
-      setUser,
-      user,
-    }),
-    [user],
+  useEffect(
+    () => refresher?.onSessionExpired(() => queryClient.setQueryData(meQueryKey, null)),
+    [queryClient, refresher],
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return children;
 };

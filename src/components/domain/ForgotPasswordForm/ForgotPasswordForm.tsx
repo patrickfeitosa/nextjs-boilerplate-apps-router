@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import Link from 'next/link';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Loader2, MailCheck } from 'lucide-react';
+import { settle } from '@Api/client';
 import { type EmailInput, emailSchema } from '@Schemas/auth';
 import { AuthCard } from '@Domain/AuthCard';
 import { FormField } from '@Domain/FormField';
@@ -27,11 +28,12 @@ export const ForgotPasswordForm = () => {
     setError,
   } = useForm<EmailInput>({ defaultValues: { email: '' }, resolver: zodResolver(emailSchema) });
 
+  // Success shows the "check your inbox" card (request.isSuccess); only a failure needs handling.
   const onSubmit = async (values: EmailInput) => {
-    try {
-      await request.mutateAsync(values.email.trim());
-    } catch (error) {
-      setError('root', { message: getAuthErrorKey(error) });
+    const requested = await settle(request.mutateAsync(values.email.trim()));
+
+    if (!requested.ok) {
+      setError('root', { message: getAuthErrorKey(requested.error) });
     }
   };
 

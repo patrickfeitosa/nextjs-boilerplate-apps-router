@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
+import { settle } from '@Api/client';
 import { type ResetPasswordInput, resetPasswordSchema } from '@Schemas/auth';
 import { AuthCard } from '@Domain/AuthCard';
 import { FormField } from '@Domain/FormField';
@@ -15,6 +16,7 @@ import { PasswordInput } from '@Ui/PasswordInput';
 import { useHydrated } from '@Hooks/useHydrated';
 import { usePasswordReset } from '@Hooks/usePasswordReset';
 import { errorCodeOf, getAuthErrorKey } from '@Libs/api-error';
+import { match } from '@Libs/result';
 import type { ResetPasswordFormProps } from './ResetPasswordForm.types';
 
 /** Opened from the reset email: a new password, after which every session is logged out. */
@@ -48,17 +50,17 @@ export const ResetPasswordForm = (props: ResetPasswordFormProps) => {
     );
   }
 
-  const onSubmit = async (values: ResetPasswordInput) => {
-    try {
-      await reset.mutateAsync({ password: values.password, token });
-      toast.success(t('reset.success'));
-      router.push('/login');
-    } catch (error) {
-      setError(errorCodeOf(error) === 'WEAK_PASSWORD' ? 'password' : 'root', {
-        message: getAuthErrorKey(error),
-      });
-    }
-  };
+  const onSubmit = async (values: ResetPasswordInput) =>
+    match(await settle(reset.mutateAsync({ password: values.password, token })), {
+      err: (error) =>
+        setError(errorCodeOf(error) === 'WEAK_PASSWORD' ? 'password' : 'root', {
+          message: getAuthErrorKey(error),
+        }),
+      ok: () => {
+        toast.success(t('reset.success'));
+        router.push('/login');
+      },
+    });
 
   const fieldError = (key: 'confirm' | 'password') => {
     const message = errors[key]?.message;

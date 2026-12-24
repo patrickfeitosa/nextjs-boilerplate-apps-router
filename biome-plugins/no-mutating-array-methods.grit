@@ -1,0 +1,20 @@
+language js
+
+// Functional-style rule: never change arrays in place. Use spreads, `toSorted`, `toSpliced`,
+// `toReversed`, `with`, or `map`/`filter`/`flatMap`/`reduce`. Router and history navigation
+// (`router.push`, `history.push`) are not array methods and are left alone.
+`$receiver.$method($arguments)` where {
+  $method <: or {
+    `push`,
+    `pop`,
+    `shift`,
+    `unshift`,
+    `splice`,
+    `sort`,
+    `reverse`,
+    `fill`,
+    `copyWithin`
+  },
+  not $receiver <: r"(?i).*(?:router|history|navigation|navigator)",
+  register_diagnostic(span=$method, message="Don't mutate in place: build a new array (spread, toSorted, toSpliced, toReversed, with, map/filter/reduce).", severity="error")
+}

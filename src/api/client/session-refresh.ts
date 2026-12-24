@@ -1,13 +1,15 @@
 // Access tokens last 10 minutes (the NestJS boilerplate's ADR-0010), so any call may come back
-// 401. The API client (client.ts) then refreshes the session once, through this module, and
-// replays the call. Tokens are httpOnly cookies: nothing here reads them.
+// 401. The API client (client.ts) then refreshes the session once, through a refresher built
+// here, and replays the call. Tokens are httpOnly cookies: nothing here reads them.
+
+import { createCell } from '@Libs/cell';
 
 const LOCK_NAME = 'auth-refresh';
 
 /** `navigator.locks`, narrowed. Absent in jsdom and very old browsers. */
-export interface LockManagerLike {
-  request<T>(name: string, callback: () => Promise<T>): Promise<T>;
-}
+export type LockManagerLike = Readonly<{
+  request: <T>(name: string, callback: () => Promise<T>) => Promise<T>;
+}>;
 
 /**
  * `renewed`: new cookies. `rejected`: the API refused the refresh token (expired, revoked,
@@ -16,7 +18,7 @@ export interface LockManagerLike {
  */
 export type RefreshOutcome = 'rejected' | 'renewed' | 'unavailable';
 
-const RETRYABLE_STATUSES = new Set([408, 429]);
+const RETRYABLE_STATUSES: ReadonlySet<number> = new Set([408, 429]);
 
 export const outcomeOf = (status: number): RefreshOutcome => {
   if (status >= 200 && status < 300) {
@@ -26,17 +28,23 @@ export const outcomeOf = (status: number): RefreshOutcome => {
   return status >= 500 || RETRYABLE_STATUSES.has(status) ? 'unavailable' : 'rejected';
 };
 
-export interface SessionRefreshDeps {
+export type SessionRefreshDeps = Readonly<{
   /** Sends `POST /api/auth/refresh` and answers its status (throws when there is no answer). */
-  readonly send: () => Promise<number>;
-  readonly locks?: LockManagerLike | undefined;
-}
+  send: () => Promise<number>;
+  locks?: LockManagerLike | undefined;
+}>;
 
-type Listener = () => void;
+export type SessionRefresher = Readonly<{
+  /** Called when the API refused to renew the session (not when it just didn't answer). */
+  onSessionExpired: (listener: () => void) => () => void;
+  /** Resolves to whether the session was renewed. Never rejects. */
+  refresh: () => Promise<boolean>;
+}>;
 
-export const createSessionRefresher = (deps: SessionRefreshDeps) => {
-  const listeners = new Set<Listener>();
-  let inFlight: Promise<boolean> | null = null;
+export const createSessionRefresher = (deps: SessionRefreshDeps): SessionRefresher => {
+  // Both pieces of state live in cells: the refresh in flight, and how many times it expired.
+  const inFlight = createCell<Promise<boolean> | null>(null);
+  const expiries = createCell(0);
 
   const refreshOnce = async (): Promise<RefreshOutcome> => outcomeOf(await deps.send());
 
@@ -45,35 +53,29 @@ export const createSessionRefresher = (deps: SessionRefreshDeps) => {
    * tabs wait, so two tabs never present the same refresh token (which would look like reuse).
    */
   const refresh = (): Promise<boolean> => {
-    inFlight ??= (deps.locks ? deps.locks.request(LOCK_NAME, refreshOnce) : refreshOnce())
+    const running = inFlight.get();
+
+    if (running) {
+      return running;
+    }
+
+    const started = (deps.locks ? deps.locks.request(LOCK_NAME, refreshOnce) : refreshOnce())
       .catch((): RefreshOutcome => 'unavailable')
       .then((outcome) => {
         if (outcome === 'rejected') {
-          for (const listener of listeners) {
-            listener();
-          }
+          expiries.update((count) => count + 1);
         }
 
         return outcome === 'renewed';
       })
-      .finally(() => {
-        inFlight = null;
-      });
+      .finally(() => inFlight.update(() => null));
 
-    return inFlight;
+    inFlight.update(() => started);
+
+    return started;
   };
 
-  return {
-    /** Called when the API refused to renew the session (not when it just didn't answer). */
-    onSessionExpired: (listener: Listener) => {
-      listeners.add(listener);
-
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    refresh,
-  };
+  return { onSessionExpired: (listener) => expiries.subscribe(listener), refresh };
 };
 
 const browserLocks = (): LockManagerLike | undefined =>
@@ -81,14 +83,15 @@ const browserLocks = (): LockManagerLike | undefined =>
     ? undefined
     : (navigator as Navigator & { locks?: LockManagerLike }).locks;
 
-/** The browser's one refresher. */
-export const sessionRefresher = createSessionRefresher({
-  locks: browserLocks(),
-  send: async () =>
-    (
-      await fetch(new URL('/api/auth/refresh', globalThis.location?.href ?? 'http://localhost'), {
-        credentials: 'same-origin',
-        method: 'POST',
-      })
-    ).status,
-});
+/** The browser's refresher: `POST /api/auth/refresh`, under the cross-tab lock when there is one. */
+export const createBrowserSessionRefresher = (): SessionRefresher =>
+  createSessionRefresher({
+    locks: browserLocks(),
+    send: async () =>
+      (
+        await fetch(new URL('/api/auth/refresh', globalThis.location?.href ?? 'http://localhost'), {
+          credentials: 'same-origin',
+          method: 'POST',
+        })
+      ).status,
+  });

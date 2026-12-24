@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Loader2 } from 'lucide-react';
+import { settle } from '@Api/client';
 import { type LoginInput, loginSchema } from '@Schemas/auth';
 import { AuthCard } from '@Domain/AuthCard';
 import { FormField } from '@Domain/FormField';
@@ -16,6 +17,7 @@ import { useHydrated } from '@Hooks/useHydrated';
 import { useLogin } from '@Hooks/useLogin';
 import { useResendVerification } from '@Hooks/useResendVerification';
 import { errorCodeOf, getAuthErrorKey } from '@Libs/api-error';
+import { match } from '@Libs/result';
 import type { LoginFormProps } from './LoginForm.types';
 
 /** Step one: email or username and password. The API then emails a code (step two). */
@@ -37,20 +39,18 @@ export const LoginForm = (props: LoginFormProps) => {
     resolver: zodResolver(loginSchema),
   });
 
-  const onSubmit = async (values: LoginInput) => {
-    try {
-      const challenge = await start.mutateAsync(values);
-      const query = new URLSearchParams({
-        challenge: challenge.challengeId,
-        next,
-        sentTo: challenge.sentTo,
-      });
-
-      router.push(`/login/code?${query}`);
-    } catch (error) {
-      setError('root', { message: getAuthErrorKey(error), type: errorCodeOf(error) ?? 'unknown' });
-    }
-  };
+  const onSubmit = async (values: LoginInput) =>
+    match(await settle(start.mutateAsync(values)), {
+      err: (error) =>
+        setError('root', {
+          message: getAuthErrorKey(error),
+          type: errorCodeOf(error) ?? 'unknown',
+        }),
+      ok: (challenge) =>
+        router.push(
+          `/login/code?${new URLSearchParams({ challenge: challenge.challengeId, next, sentTo: challenge.sentTo })}`,
+        ),
+    });
 
   const identifier = getValues('identifier').trim();
   const needsVerification = errors.root?.type === 'EMAIL_NOT_VERIFIED' && identifier.includes('@');

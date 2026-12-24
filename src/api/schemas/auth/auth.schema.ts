@@ -74,28 +74,33 @@ export const PERMISSIONS = [
 ] as const;
 
 /** The logged-in user (`GET /api/me`, `POST /api/auth/login/verify`). */
-export const currentUserSchema = z.object({
-  createdAt: z.iso.datetime(),
-  email: z.string(),
-  id: z.uuid(),
-  locale: z.enum(['en', 'pt']),
-  name: z.string(),
-  // Unknown permissions (a newer API) are dropped rather than failing the whole response.
-  permissions: z
-    .array(z.string())
-    .transform((list) =>
-      list.filter((p): p is (typeof PERMISSIONS)[number] =>
-        (PERMISSIONS as readonly string[]).includes(p),
-      ),
-    ),
-  role: z.enum(ROLES),
-  status: z.enum(USER_STATUSES),
-  username: z.string(),
-});
+export const currentUserSchema = z
+  .object({
+    createdAt: z.iso.datetime(),
+    email: z.string(),
+    id: z.uuid(),
+    locale: z.enum(['en', 'pt']),
+    name: z.string(),
+    // Unknown permissions (a newer API) are dropped rather than failing the whole response.
+    permissions: z
+      .array(z.string())
+      .transform((list) =>
+        list.filter((p): p is (typeof PERMISSIONS)[number] =>
+          (PERMISSIONS as readonly string[]).includes(p),
+        ),
+      )
+      .readonly(),
+    role: z.enum(ROLES),
+    status: z.enum(USER_STATUSES),
+    username: z.string(),
+  })
+  .readonly();
 
 /** The first login step's answer: the code went to `sentTo`. */
-export const loginChallengeSchema = z.object({
-  challengeId: z.uuid(),
-  expiresAt: z.iso.datetime(),
-  sentTo: z.string(),
-});
+export const loginChallengeSchema = z
+  .object({
+    challengeId: z.uuid(),
+    expiresAt: z.iso.datetime(),
+    sentTo: z.string(),
+  })
+  .readonly();

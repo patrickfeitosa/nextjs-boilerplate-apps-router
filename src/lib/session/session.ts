@@ -12,9 +12,13 @@ const EXPIRY_SKEW_SECONDS = 30;
 
 /** Pages that need a login; anonymous visitors go to the login page and come back. */
 // Add every page that needs a login here (the API still checks every request).
-const PROTECTED = [/^\/account(\/|$)/];
+const PROTECTED: readonly RegExp[] = [/^\/account(\/|$)/];
 /** Pages for guests only; a logged-in user is sent home. */
-const GUEST_ONLY = [/^\/login(\/|$)/, /^\/register(\/|$)/, /^\/forgot-password\/?$/];
+const GUEST_ONLY: readonly RegExp[] = [
+  /^\/login(\/|$)/,
+  /^\/register(\/|$)/,
+  /^\/forgot-password\/?$/,
+];
 
 /** The `exp` claim (seconds) of a JWT, without verifying it; `null` when it can't be read. */
 export const tokenExpiry = (token: string | undefined): number | null => {
@@ -46,14 +50,14 @@ export const isTokenFresh = (token: string | undefined, nowMs: number): boolean 
 export const safeNextPath = (next: string | null | undefined): string =>
   typeof next === 'string' && /^\/(?![/\\])/.test(next) ? next : '/';
 
-export interface NavigationRequest {
-  readonly accessToken: string | undefined;
-  readonly hasSessionHint: boolean;
-  readonly nowMs: number;
-  readonly pathname: string;
+export type NavigationRequest = Readonly<{
+  accessToken: string | undefined;
+  hasSessionHint: boolean;
+  nowMs: number;
+  pathname: string;
   /** Including the leading `?`, or empty. */
-  readonly search: string;
-}
+  search: string;
+}>;
 
 export type NavigationDecision =
   | { readonly type: 'continue' }
