@@ -6,6 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 A Next.js 16 (App Router) + React 19.2 + TypeScript starter. It's a boilerplate: the code is a small, working end-to-end example (`Main` component, `health` resource with schema → api → hook, i18n, tests, stories) plus accounts against the NestJS boilerplate's identity API, meant to be copied and extended. The folder map is [`STRUCTURE.md`](STRUCTURE.md).
 
+Blueprint (the structure and why, project-agnostic): [`BOILERPLATE-NEXTJS.md`](https://github.com/patrickfeitosa/boilerplate-docs/blob/main/BOILERPLATE-NEXTJS.md) in [boilerplate-docs](https://github.com/patrickfeitosa/boilerplate-docs). If this repo and the guide disagree, this repo wins; fix the guide.
+
 ## Commands
 
 | Task                          | Command                                                     |

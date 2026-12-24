@@ -2,6 +2,8 @@
 
 Next 16 + React 19.2 + TypeScript starter. See [`STRUCTURE.md`](STRUCTURE.md) for the folder map and [`CLAUDE.md`](CLAUDE.md) for conventions.
 
+**Blueprint:** [`BOILERPLATE-NEXTJS.md`](https://github.com/patrickfeitosa/boilerplate-docs/blob/main/BOILERPLATE-NEXTJS.md) in [boilerplate-docs](https://github.com/patrickfeitosa/boilerplate-docs) explains this structure and the reasons for it, without project specifics.
+
 ## Stack
 
 Next.js App Router, TanStack Query, Zod, axios, react-hook-form, react-i18next, Tailwind CSS 4, shadcn/ui (Radix), Vitest + Testing Library + MSW, Playwright, Storybook 10, Biome, Husky + lint-staged, commitlint + commitizen.
